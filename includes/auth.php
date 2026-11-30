@@ -1,9 +1,12 @@
+
 <?php
 
+// Iniciar sessão, caso ainda não esteja iniciada
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// Verificar se o usuário está logado
 function exigirLogin(): void
 {
     if (!isset($_SESSION['usuario_id'])) {
@@ -12,11 +15,14 @@ function exigirLogin(): void
     }
 }
 
+// Verificar se o usuário possui o perfil permitido
 function exigirPerfil(array $perfis): void
 {
     exigirLogin();
 
-    if (!in_array($_SESSION['tipo'], $perfis, true)) {
+    $tipo = $_SESSION['tipo'] ?? '';
+
+    if (!in_array($tipo, $perfis, true)) {
         header('Location: ../../acesso_negado.php');
         exit;
     }
