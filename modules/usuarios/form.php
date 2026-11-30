@@ -14,12 +14,22 @@ $usuario = [
     'status' => 'ativo'
 ];
 
+$mensagem = '';
+
+// Buscar usuário existente
 if ($id) {
     $stmt = $pdo->prepare('SELECT * FROM usuarios WHERE id = :id');
     $stmt->execute(['id' => $id]);
-    $usuario = $stmt->fetch() ?: $usuario;
+    $resultado = $stmt->fetch();
+
+    if ($resultado) {
+        $usuario = $resultado;
+    } else {
+        $mensagem = 'Usuário não encontrado.';
+    }
 }
 
+// Processar formulário
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nome = trim($_POST['nome'] ?? '');
     $email = trim($_POST['email'] ?? '');
@@ -27,36 +37,114 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $status = $_POST['status'] ?? 'ativo';
     $senha = $_POST['senha'] ?? '';
 
-    if ($id) {
-        // UPDATE não será implementado nesta aula.
-        $mensagem = 'Modo edição inicializado. Implemente o UPDATE nesta aula.';
+    // Preservar dados preenchidos no formulário
+    $usuario = [
+        'nome' => $nome,
+        'email' => $email,
+        'tipo' => $tipo,
+        'status' => $status
+    ];
+
+    // Validar campos obrigatórios
+    if (empty($nome) || empty($email)) {
+        $mensagem = 'Preencha todos os campos obrigatórios.';
+
+    // Validar e-mail
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $mensagem = 'Digite um e-mail válido.';
+
+    // Validar tipo de usuário
+    } elseif (!in_array($tipo, ['aluno', 'professor', 'admin'], true)) {
+        $mensagem = 'Tipo de usuário inválido.';
+
+    // Validar status
+    } elseif (!in_array($status, ['ativo', 'bloqueado'], true)) {
+        $mensagem = 'Status inválido.';
+
+    // Cadastro de novo usuário
+    } elseif (!$id && empty($senha)) {
+        $mensagem = 'A senha é obrigatória para novos usuários.';
+
     } else {
-        // Validar campos obrigatórios
-        if (empty($nome) || empty($email) || empty($senha)) {
-            $mensagem = 'Preencha todos os campos obrigatórios.';
+        // Verificar se o e-mail já existe
+        if ($id) {
+            $stmt = $pdo->prepare(
+                'SELECT id FROM usuarios
+                 WHERE email = :email AND id != :id'
+            );
 
-        // Validar formato do e-mail
-        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $mensagem = 'Digite um e-mail válido.';
-
+            $stmt->execute([
+                'email' => $email,
+                'id' => $id
+            ]);
         } else {
-            // Verificar se o e-mail já existe
             $stmt = $pdo->prepare(
                 'SELECT id FROM usuarios WHERE email = :email'
             );
-            $stmt->execute(['email' => $email]);
 
-            if ($stmt->fetch()) {
-                $mensagem = 'Este e-mail já está cadastrado.';
+            $stmt->execute(['email' => $email]);
+        }
+
+        if ($stmt->fetch()) {
+            $mensagem = 'Este e-mail já está cadastrado.';
+
+        } else {
+            // UPDATE - editar usuário existente
+            if ($id) {
+                if (!empty($senha)) {
+                    // Atualizar também a senha
+                    $senhaHash = password_hash($senha, PASSWORD_DEFAULT);
+
+                    $stmt = $pdo->prepare(
+                        'UPDATE usuarios
+                         SET nome = :nome,
+                             email = :email,
+                             senha = :senha,
+                             tipo = :tipo,
+                             status = :status
+                         WHERE id = :id'
+                    );
+
+                    $stmt->execute([
+                        'nome' => $nome,
+                        'email' => $email,
+                        'senha' => $senhaHash,
+                        'tipo' => $tipo,
+                        'status' => $status,
+                        'id' => $id
+                    ]);
+
+                } else {
+                    // Atualizar sem alterar a senha
+                    $stmt = $pdo->prepare(
+                        'UPDATE usuarios
+                         SET nome = :nome,
+                             email = :email,
+                             tipo = :tipo,
+                             status = :status
+                         WHERE id = :id'
+                    );
+
+                    $stmt->execute([
+                        'nome' => $nome,
+                        'email' => $email,
+                        'tipo' => $tipo,
+                        'status' => $status,
+                        'id' => $id
+                    ]);
+                }
+
+                $mensagem = 'Usuário atualizado com sucesso!';
 
             } else {
-                // Proteger a senha
+                // CREATE - cadastrar novo usuário
                 $senhaHash = password_hash($senha, PASSWORD_DEFAULT);
 
-                // Inserir usuário no banco
                 $stmt = $pdo->prepare(
-                    'INSERT INTO usuarios (nome, email, senha, tipo, status)
-                     VALUES (:nome, :email, :senha, :tipo, :status)'
+                    'INSERT INTO usuarios
+                     (nome, email, senha, tipo, status)
+                     VALUES
+                     (:nome, :email, :senha, :tipo, :status)'
                 );
 
                 $stmt->execute([
@@ -70,14 +158,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $mensagem = 'Usuário cadastrado com sucesso!';
             }
         }
-
-        // Preservar os dados preenchidos caso haja erro
-        $usuario = [
-            'nome' => $nome,
-            'email' => $email,
-            'tipo' => $tipo,
-            'status' => $status
-        ];
     }
 }
 ?>
@@ -90,6 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
 <body>
+
 <?php require_once __DIR__ . '/../../includes/header.php'; ?>
 
 <main class="container">
@@ -97,7 +178,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <h1><?= $id ? 'Editar usuário' : 'Novo usuário' ?></h1>
 
         <?php if (!empty($mensagem)): ?>
-            <div class="alert"><?= htmlspecialchars($mensagem) ?></div>
+            <div class="alert">
+                <?= htmlspecialchars($mensagem, ENT_QUOTES, 'UTF-8') ?>
+            </div>
         <?php endif; ?>
 
         <form method="post">
@@ -105,7 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <input
                 type="text"
                 name="nome"
-                value="<?= htmlspecialchars($usuario['nome']) ?>"
+                value="<?= htmlspecialchars($usuario['nome'], ENT_QUOTES, 'UTF-8') ?>"
                 required
             >
 
@@ -113,11 +196,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <input
                 type="email"
                 name="email"
-                value="<?= htmlspecialchars($usuario['email']) ?>"
+                value="<?= htmlspecialchars($usuario['email'], ENT_QUOTES, 'UTF-8') ?>"
                 required
             >
 
-            <label>Senha <?= $id ? '(deixe vazia para não alterar)' : '' ?></label>
+            <label>
+                Senha <?= $id ? '(deixe vazia para não alterar)' : '' ?>
+            </label>
+
             <input
                 type="password"
                 name="senha"
@@ -126,20 +212,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <label>Tipo</label>
             <select name="tipo">
-                <option value="aluno" <?= $usuario['tipo'] === 'aluno' ? 'selected' : '' ?>>Aluno</option>
-                <option value="professor" <?= $usuario['tipo'] === 'professor' ? 'selected' : '' ?>>Professor</option>
-                <option value="admin" <?= $usuario['tipo'] === 'admin' ? 'selected' : '' ?>>Administrador</option>
+                <option value="aluno" <?= $usuario['tipo'] === 'aluno' ? 'selected' : '' ?>>
+                    Aluno
+                </option>
+
+                <option value="professor" <?= $usuario['tipo'] === 'professor' ? 'selected' : '' ?>>
+                    Professor
+                </option>
+
+                <option value="admin" <?= $usuario['tipo'] === 'admin' ? 'selected' : '' ?>>
+                    Administrador
+                </option>
             </select>
 
             <label>Status</label>
             <select name="status">
-                <option value="ativo" <?= $usuario['status'] === 'ativo' ? 'selected' : '' ?>>Ativo</option>
-                <option value="bloqueado" <?= $usuario['status'] === 'bloqueado' ? 'selected' : '' ?>>Bloqueado</option>
+                <option value="ativo" <?= $usuario['status'] === 'ativo' ? 'selected' : '' ?>>
+                    Ativo
+                </option>
+
+                <option value="bloqueado" <?= $usuario['status'] === 'bloqueado' ? 'selected' : '' ?>>
+                    Bloqueado
+                </option>
             </select>
 
             <button type="submit">Salvar</button>
         </form>
     </div>
 </main>
+
 </body>
 </html>
