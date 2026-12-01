@@ -1,44 +1,138 @@
+
 <?php
-require_once __DIR__ . '/../../includes/auth.php';
-require_once __DIR__ . '/../../database/conexao.php';
+
+require_once '../../config/auth.php';
+require_once '../../config/conexao.php';
 
 exigirLogin();
 
-$livros = $pdo->query('SELECT COUNT(*) FROM livros')->fetchColumn();
-$usuarios = $pdo->query('SELECT COUNT(*) FROM usuarios')->fetchColumn();
-$emprestimos = $pdo->query("SELECT COUNT(*) FROM emprestimos WHERE status = 'ativo'")->fetchColumn();
+$tipo = $_SESSION['tipo'] ?? '';
 
-require_once __DIR__ . '/../../includes/header.php';
+// Quantidade de usuários conforme o perfil
+if ($tipo === 'admin') {
+
+    $sqlUsuarios = "
+        SELECT COUNT(*) AS total
+        FROM usuarios
+    ";
+
+} elseif ($tipo === 'professor') {
+
+    $sqlUsuarios = "
+        SELECT COUNT(*) AS total
+        FROM usuarios
+        WHERE tipo = 'aluno'
+    ";
+
+} else {
+
+    $sqlUsuarios = null;
+
+}
+
+$totalUsuarios = 0;
+
+if ($sqlUsuarios !== null) {
+
+    $resultadoUsuarios = $conn->query($sqlUsuarios);
+
+    if ($resultadoUsuarios) {
+        $dadosUsuarios = $resultadoUsuarios->fetch_assoc();
+        $totalUsuarios = (int) $dadosUsuarios['total'];
+    }
+
+}
+
 ?>
+
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-br">
+
 <head>
+
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard — BiblioTech</title>
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Dashboard - BiblioTech</title>
+
     <link rel="stylesheet" href="../../assets/css/style.css">
+
 </head>
+
 <body>
-<main class="container">
-    <h1>Olá, <?= htmlspecialchars($_SESSION['nome']) ?>!</h1>
-    <p>Perfil: <strong><?= htmlspecialchars($_SESSION['tipo']) ?></strong></p>
 
-    <section class="grid">
-        <div class="card"><h2>📚 Livros</h2><strong><?= $livros ?></strong></div>
-        <div class="card"><h2>👥 Usuários</h2><strong><?= $usuarios ?></strong></div>
-        <div class="card"><h2>📋 Empréstimos ativos</h2><strong><?= $emprestimos ?></strong></div>
-    </section>
+    <?php include '../../includes/header.php'; ?>
 
-    <div class="card">
-        <h2>Próximas tarefas</h2>
-        <ul>
-            <li>Completar CRUD de usuários.</li>
-            <li>Completar CRUD de livros.</li>
-            <li>Implementar regras de empréstimo e devolução.</li>
-            <li>Testar permissões dos três perfis.</li>
-        </ul>
-    </div>
-</main>
-<?php require_once __DIR__ . '/../../includes/footer.php'; ?>
+    <main class="container">
+
+        <h1>Dashboard</h1>
+
+        <p>
+            Bem-vindo ao BiblioTech!
+        </p>
+
+        <section class="cards">
+
+            <?php if ($tipo === 'admin' || $tipo === 'professor'): ?>
+
+                <div class="card">
+
+                    <h3>Usuários</h3>
+
+                    <h2>
+                        <?= $totalUsuarios ?>
+                    </h2>
+
+                    <a href="../usuarios/index.php">
+                        Visualizar usuários
+                    </a>
+
+                </div>
+
+            <?php endif; ?>
+
+            <div class="card">
+
+                <h3>Livros</h3>
+
+                <a href="../livros/index.php">
+                    Acessar livros
+                </a>
+
+            </div>
+
+            <?php if ($tipo === 'admin' || $tipo === 'professor'): ?>
+
+                <div class="card">
+
+                    <h3>Empréstimos</h3>
+
+                    <a href="../emprestimos/index.php">
+                        Acessar empréstimos
+                    </a>
+
+                </div>
+
+            <?php elseif ($tipo === 'aluno'): ?>
+
+                <div class="card">
+
+                    <h3>Meus empréstimos</h3>
+
+                    <a href="../emprestimos/meus.php">
+                        Visualizar meus empréstimos
+                    </a>
+
+                </div>
+
+            <?php endif; ?>
+
+        </section>
+
+    </main>
+
 </body>
+
 </html>
