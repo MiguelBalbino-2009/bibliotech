@@ -6,7 +6,7 @@ require_once __DIR__ . '/../../database/conexao.php';
 
 exigirLogin();
 
-// Buscar livros cadastrados
+// Buscar livros
 $sql = "SELECT
             id,
             titulo,
@@ -72,8 +72,14 @@ $livros = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <th>Título</th>
                     <th>Autor</th>
                     <th>Ano</th>
-                    <th>Quantidade total</th>
+                    <th>Total</th>
                     <th>Disponíveis</th>
+
+                    <?php if (in_array($_SESSION['tipo'], ['admin', 'professor'], true)): ?>
+
+                        <th>Ações</th>
+
+                    <?php endif; ?>
 
                 </tr>
 
@@ -107,6 +113,18 @@ $livros = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 <?= (int)$livro['quantidade_disponivel'] ?>
                             </td>
 
+                            <?php if (in_array($_SESSION['tipo'], ['admin', 'professor'], true)): ?>
+
+                                <td>
+
+                                    <a href="form.php?id=<?= (int)$livro['id'] ?>">
+                                        Editar
+                                    </a>
+
+                                </td>
+
+                            <?php endif; ?>
+
                         </tr>
 
                     <?php endforeach; ?>
@@ -115,8 +133,10 @@ $livros = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                     <tr>
 
-                        <td colspan="5">
+                        <td colspan="<?= in_array($_SESSION['tipo'], ['admin', 'professor'], true) ? 6 : 5 ?>">
+
                             Nenhum livro cadastrado.
+
                         </td>
 
                     </tr>
