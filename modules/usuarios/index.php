@@ -1,123 +1,89 @@
 
 <?php
-require_once __DIR__ . '/../../includes/auth.php';
-require_once __DIR__ . '/../../database/conexao.php';
 
-exigirPerfil(['admin', 'professor']);
+require_once '../../config/auth.php';
+require_once '../../config/conexao.php';
 
-$tipoUsuario = $_SESSION['tipo'];
+exigirAcessoUsuarios();
 
-// Administrador visualiza todos.
-// Professor visualiza somente alunos.
-if ($tipoUsuario === 'admin') {
+$tipo = $_SESSION['tipo'];
 
-    $stmt = $pdo->prepare(
-        'SELECT id, nome, email, tipo, status
-         FROM usuarios
-         ORDER BY nome'
-    );
+if ($tipo === 'professor') {
 
-    $stmt->execute();
+    $sql = "SELECT id, nome, email, tipo, status
+            FROM usuarios
+            WHERE tipo = 'aluno'
+            ORDER BY nome";
 
 } else {
 
-    $stmt = $pdo->prepare(
-        'SELECT id, nome, email, tipo, status
-         FROM usuarios
-         WHERE tipo = :tipo
-         ORDER BY nome'
-    );
+    $sql = "SELECT id, nome, email, tipo, status
+            FROM usuarios
+            ORDER BY nome";
 
-    $stmt->execute(['tipo' => 'aluno']);
 }
 
-$usuarios = $stmt->fetchAll();
+$resultado = $conn->query($sql);
+
 ?>
 
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Usuários — BiblioTech</title>
-    <link rel="stylesheet" href="../../assets/css/style.css">
+    <title>Usuários - BiblioTech</title>
 </head>
-
 <body>
 
-<?php require_once __DIR__ . '/../../includes/header.php'; ?>
+<h1>
+    <?= $tipo === 'professor' ? 'Alunos' : 'Usuários' ?>
+</h1>
 
-<main class="container">
+<a href="cadastrar.php">Cadastrar aluno</a>
 
-    <div class="page-title">
-        <h1>
-            <?= $tipoUsuario === 'admin' ? 'Usuários' : 'Alunos' ?>
-        </h1>
+<table border="1" cellpadding="10">
 
-        <a class="button" href="form.php">
-            Novo <?= $tipoUsuario === 'admin' ? 'usuário' : 'aluno' ?>
-        </a>
-    </div>
+    <tr>
+        <th>ID</th>
+        <th>Nome</th>
+        <th>E-mail</th>
+        <th>Tipo</th>
+        <th>Status</th>
+        <th>Ações</th>
+    </tr>
 
-    <div class="card">
+    <?php while ($usuario = $resultado->fetch_assoc()): ?>
 
-        <table>
-            <thead>
-                <tr>
-                    <th>Nome</th>
-                    <th>E-mail</th>
-                    <th>Tipo</th>
-                    <th>Status</th>
-                    <th>Ações</th>
-                </tr>
-            </thead>
+        <tr>
+            <td><?= $usuario['id'] ?></td>
 
-            <tbody>
+            <td>
+                <?= htmlspecialchars($usuario['nome']) ?>
+            </td>
 
-                <?php foreach ($usuarios as $usuario): ?>
+            <td>
+                <?= htmlspecialchars($usuario['email']) ?>
+            </td>
 
-                    <tr>
-                        <td>
-                            <?= htmlspecialchars($usuario['nome']) ?>
-                        </td>
+            <td>
+                <?= htmlspecialchars($usuario['tipo']) ?>
+            </td>
 
-                        <td>
-                            <?= htmlspecialchars($usuario['email']) ?>
-                        </td>
+            <td>
+                <?= htmlspecialchars($usuario['status']) ?>
+            </td>
 
-                        <td>
-                            <?= htmlspecialchars($usuario['tipo']) ?>
-                        </td>
+            <td>
+                <a href="editar.php?id=<?= $usuario['id'] ?>">
+                    Editar
+                </a>
+            </td>
+        </tr>
 
-                        <td>
-                            <?= htmlspecialchars($usuario['status']) ?>
-                        </td>
+    <?php endwhile; ?>
 
-                        <td>
-                            <a href="form.php?id=<?= $usuario['id'] ?>">
-                                Editar
-                            </a>
-                        </td>
-                    </tr>
-
-                <?php endforeach; ?>
-
-                <?php if (empty($usuarios)): ?>
-                    <tr>
-                        <td colspan="5">
-                            Nenhum aluno cadastrado.
-                        </td>
-                    </tr>
-                <?php endif; ?>
-
-            </tbody>
-        </table>
-
-    </div>
-
-</main>
-
-<?php require_once __DIR__ . '/../../includes/footer.php'; ?>
+</table>
 
 </body>
 </html>
+
